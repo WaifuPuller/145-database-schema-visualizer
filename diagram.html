@@ -1,0 +1,68 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Schema map</title><style>
+body{margin:0;font:15px system-ui;color:#193149;background:#f1f5fa}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px;background:white;position:sticky;left:0;top:0;z-index:10}
+h1{font-size:22px;margin:0}input,button{font:inherit;padding:9px;border:1px solid #ccd7e4;border-radius:8px;background:white}
+main{position:relative;background-image:radial-gradient(#c6d6e6 1px,transparent 1px);background-size:20px 20px}
+article{position:absolute;width:265px;background:white;box-shadow:0 4px 18px #20394c19;border-radius:12px;overflow:hidden}
+h2{margin:0;background:#183451;color:white;padding:12px;cursor:move;font-size:17px;touch-action:none}
+h2,div{overflow-wrap:anywhere}div{padding:10px;border-bottom:1px solid #eee}small{color:#637995}
+a{color:#117967;display:block}svg{position:absolute;overflow:visible;pointer-events:none}article.active h2{background:#117967}
+</style><header><h1>Schema map</h1><input placeholder="Find table or column" aria-label="Search"><button>Reset</button><span></span></header>
+<main><svg></svg></main><script>
+const model=SCHEMA_JSON, names=Object.keys(model),cards=new Map(),main=document.querySelector('main'),svg=document.querySelector('svg')
+document.querySelector('span').textContent=names.length+' tables'
+function lines(){
+ svg.replaceChildren()
+ let width=innerWidth,height=innerHeight
+ for(const [name,c] of cards){
+  width=Math.max(width,c.offsetLeft+310);height=Math.max(height,c.offsetTop+c.offsetHeight+80)
+  for(const [,to] of model[name].keys){
+   const b=cards.get(to);if(!b)continue
+   const link=document.createElementNS(svg.namespaceURI,'line')
+   const attrs={x1:c.offsetLeft+132,y1:c.offsetTop+23,x2:b.offsetLeft+132,y2:b.offsetTop+23,stroke:'#559c9c','stroke-width':2}
+   for(const k in attrs)link.setAttribute(k,attrs[k]);svg.append(link)
+  }
+ }
+ main.style.width=width+'px';main.style.height=height+'px'
+}
+function focusTable(name){
+ for(const [key,c] of cards){
+  const near=key===name||model[key].keys.some(x=>x[1]===name)||model[name].keys.some(x=>x[1]===key)
+  c.style.opacity=near?1:.3;c.classList.toggle('active',key===name)
+ }
+}
+for(const name of names){
+ const c=document.createElement('article'),h=document.createElement('h2')
+ cards.set(name,c);main.append(c);c.append(h);h.textContent=name
+ for(const [field,type,pk] of model[name].columns){
+  const d=document.createElement('div'),s=document.createElement('small')
+  d.textContent=(pk?'PK · ':'')+field+' ';s.textContent=type;d.append(s);c.append(d)
+  for(const [src,target,col] of model[name].keys.filter(x=>x[0]===field)){
+   const a=document.createElement('a');a.href='#';a.textContent='↗ '+target+'.'+(col||'PK')
+   a.onclick=e=>{e.preventDefault();e.stopPropagation();if(cards.has(target)){focusTable(target);cards.get(target).scrollIntoView({block:'center',inline:'center'})}}
+   d.append(a)
+  }
+ }
+ c.onclick=()=>focusTable(name)
+ h.onpointerdown=e=>{
+  h.setPointerCapture(e.pointerId)
+  const x=c.offsetLeft-e.clientX,y=c.offsetTop-e.clientY
+  h.onpointermove=m=>{c.style.left=Math.max(0,x+m.clientX)+'px';c.style.top=Math.max(0,y+m.clientY)+'px';lines()}
+  h.onlostpointercapture=()=>h.onpointermove=null
+ }
+}
+function reset(){
+ document.querySelector('input').value=''
+ let i=0,y=20,bottom=0
+ for(const c of cards.values()){
+  if(i&&i%3===0)y=bottom+40
+  c.style.cssText='left:'+(24+i%3*340)+'px;top:'+y+'px';c.classList.remove('active')
+  bottom=Math.max(bottom,y+c.offsetHeight);i++
+ }
+ lines()
+}
+document.querySelector('button').onclick=reset
+document.querySelector('input').oninput=e=>{for(const c of cards.values())c.style.opacity=c.textContent.toLowerCase().includes(e.target.value.toLowerCase())?1:.2}
+reset()
+</script></html>
