@@ -21,3 +21,15 @@ Only regular SQLite table metadata is targeted. Views, triggers, implicit relati
 
 Run `python -m unittest -v` from this folder.
 
+
+## Tracing a relationship
+
+Search for due_date in the library demo. The loans card matches. Follow books.id to focus the parent table, then authors.id to find the author. Press Tab to reach a table header, Enter to highlight its neighbors and the arrow keys to move the card. Reset restores the layout. A change in window width rearranges the cards to fit.
+
+The report includes SQLite generated columns. ASCII case differences in referenced table names are resolved against declared names. For wide or complex schemas, lines may overlap. Follow the labeled references for precise navigation.
+
+<details>
+<summary>Library schema on a narrow screen</summary>
+
+![Authors, books and loans stacked with foreign key links](mobile.png)
+</details>
