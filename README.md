@@ -1,35 +1,65 @@
 # Database Schema Visualizer
 
-Explore SQLite tables, columns and foreign keys in an interactive offline diagram.
+Generate a **self-contained, offline HTML** map of SQLite tables, columns and declared foreign keys. Interact with table cards, search column names, follow relationship references and drag cards without uploading database contents.
 
-## Quick start
+## Requirements and quick start
 
-Use Python 3.11+ from this directory. Only the standard library is required.
+Python 3.11+ and the standard library (SQLite support required).
 
 ```sh
 python main.py :demo: demo.html
 python main.py library.sqlite library.html
+python -m unittest -v
 ```
 
-Open the generated file locally. Drag cards by their headers. Click a table to emphasize related tables and select a target column reference to jump to its parent. Search by table or column name. Reset restores the original layout.
+Output files must **not already exist**. Open the generated HTML in a modern browser; no server is needed. `:demo:` creates the bundled synthetic library schema in memory. Real SQLite databases open in read-only mode. The tool exports table names, column names/types and declared foreign keys, **not row contents**. Schema identifiers may still be sensitive, so inspect files before sharing.
 
-The demo uses an in-memory library schema. Real files open with SQLite read-only mode. Reports contain table names, column types and declared foreign keys. No record values are exported. Review schema names before sharing.
+## Features
 
-Only regular SQLite table metadata is targeted. Views, triggers, implicit relationships and indexes are omitted. Composite foreign keys appear as individual links. Use trusted databases.
+Search by table or column, click a table to highlight neighbors, or follow a foreign-key reference to its parent table. Drag cards by their headings; focus a heading with Tab, use Enter to highlight neighbors and arrow keys to move a card. Reset restores the responsive layout. Lines show declared relationships; a labeled `table.column` link is more reliable than crossing edges in a large schema.
 
-## Tests
+Included support: SQLite regular tables; `pragma_table_xinfo` includes generated columns; `pragma_foreign_key_list` retrieves declared foreign keys, with ASCII-insensitive table-name matching. The generated view does not show indexes, views, triggers, implicit relationships or data rows. Composite foreign keys are displayed as individual links.
 
-Run `python -m unittest -v` from this folder.
+## Architecture
 
+```mermaid
+flowchart TD
+    A[CLI SQLite path or :demo:] --> B{Demo?}
+    B -- Yes --> C[In-memory SQLite plus sample.sql]
+    B -- No --> D[Read-only SQLite connection]
+    C --> E[Read sqlite_schema and PRAGMA metadata]
+    D --> E
+    E --> F[Canonicalize foreign-key targets]
+    F --> G[Escape JSON for inline script]
+    G --> H[Render diagram.html template]
+    H --> I[Write new offline HTML exclusively]
+    I --> J[Browser cards, search, dragging and SVG links]
+```
 
-## Tracing a relationship
+`main.py` reads metadata and embeds it into the `diagram.html` template; `sample.sql` supplies the synthetic demo; `test_cli.py` verifies schema extraction, escaping, generated columns and non-overwrite behavior.
 
-Search for due_date in the library demo. The loans card matches. Follow books.id to focus the parent table, then authors.id to find the author. Press Tab to reach a table header, Enter to highlight its neighbors and the arrow keys to move the card. Reset restores the layout. A change in window width rearranges the cards to fit.
+## Security and limitations
 
-The report includes SQLite generated columns. ASCII case differences in referenced table names are resolved against declared names. For wide or complex schemas, lines may overlap. Follow the labeled references for precise navigation.
+Use trusted database files. The HTML contains schema metadata but no record values. SQLite `PRAGMA trusted_schema=OFF` is applied before introspection. Schema text is serialized as JSON and `<` is escaped before embedding inside a script. Output is generated with exclusive creation; choose another filename instead of overwriting. Interactive diagrams are client-only, with no cloud sync.
+
+Large databases with many tables or foreign keys can produce substantial browser work; relationship lines may overlap and card positioning isn't an optimized graph layout. Test keyboard navigation and touch behavior in the target browser. Use the labeled references when the relationship lines are ambiguous.
+
+## Screenshot
 
 <details>
 <summary>Library schema on a narrow screen</summary>
 
 ![Authors, books and loans stacked with foreign key links](mobile.png)
 </details>
+
+## Tests
+
+```sh
+python -m unittest -v
+```
+
+The suite exercises metadata correctness, no row-value export, inline script escaping, generated columns, reserved identifier names and refusal to overwrite HTML. Browser interaction is not covered.
+
+## License
+
+[MIT](LICENSE).
